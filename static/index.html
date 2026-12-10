@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VoiceBot - Intelligent Voice-Controlled Virtual Robot</title>
+  <meta name="description" content="Software-only virtual robot controlled by natural-language voice commands, powered by a local NLP engine.">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#129302;</text></svg>">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="2.5"/><path d="M12 8V5"/><circle cx="12" cy="3.6" r="1.4"/><circle cx="9" cy="13" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="13" r="1" fill="currentColor" stroke="none"/><path d="M9.5 16.2h5"/><path d="M4 12H2.4M21.6 12H20"/></svg>
+      </span>
+      <div class="brand-text">
+        <h1>Voice-Controlled Virtual Robot</h1>
+        <p>Speak naturally &middot; NLP understands &middot; the robot acts</p>
+      </div>
+    </div>
+    <div class="top-status" aria-live="polite">
+      <span class="status-pill" id="api-pill"><span class="dot" id="api-dot"></span>NLP service</span>
+      <span class="status-pill" id="sim-pill"><span class="dot dot-green"></span><span id="sim-state-label">Idle</span></span>
+      <span class="status-pill" id="llm-pill" hidden>LLM mode</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- ===================== LEFT: SIMULATION ===================== -->
+    <section class="stage-panel" aria-label="Robot simulation">
+      <div class="stage-head">
+        <h2>Simulation Grid <span class="muted">10 &times; 10</span></h2>
+        <div class="stage-actions">
+          <button id="btn-start" class="btn" title="Start / resume the robot">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            Start
+          </button>
+          <button id="btn-reset" class="btn" title="Reset robot to start position">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+            Reset
+          </button>
+          <button id="btn-random" class="btn" title="Randomize obstacles">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 17.5h7M17.5 14v7"/></svg>
+            Obstacles
+          </button>
+          <button id="btn-demo" class="btn" title="Run a demo command sequence">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            Demo
+          </button>
+          <button id="btn-help" class="btn" title="Show supported commands">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9.2 9a3 3 0 0 1 5.8 1c0 2-3 2.4-3 4"/><circle cx="12" cy="17.6" r="0.6" fill="currentColor"/></svg>
+            Help
+          </button>
+        </div>
+      </div>
+
+      <div class="canvas-wrap" id="canvas-wrap">
+        <canvas id="world" aria-label="2D robot simulation grid"></canvas>
+        <div id="service-banner" class="service-banner" hidden>
+          <strong>NLP service unreachable.</strong>
+          <span>Start it with <code>python app.py</code>, then retry.</span>
+          <button id="btn-retry-api" class="btn btn-small">Retry</button>
+        </div>
+      </div>
+
+      <div class="kbd-row" aria-label="Keyboard controls">
+        <span class="kbd-label">Keyboard:</span>
+        <span class="kbd"><b>W</b>/<b>&uarr;</b> forward</span>
+        <span class="kbd"><b>S</b>/<b>&darr;</b> backward</span>
+        <span class="kbd"><b>A</b>/<b>&larr;</b> left</span>
+        <span class="kbd"><b>D</b>/<b>&rarr;</b> right</span>
+        <span class="kbd"><b>Space</b> stop</span>
+      </div>
+    </section>
+
+    <!-- ===================== RIGHT: CONTROL PANEL ===================== -->
+    <aside class="controls" aria-label="Robot control panel">
+
+      <!-- Voice control -->
+      <section class="card voice-card">
+        <div class="voice-main">
+          <button id="btn-mic" class="mic-btn" aria-label="Start voice input" title="Start / stop voice input">
+            <span class="mic-ring" aria-hidden="true"></span>
+            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/></svg>
+          </button>
+          <div class="voice-text">
+            <h3>Voice Control</h3>
+            <p id="voice-status">Tap the mic and speak a command</p>
+          </div>
+        </div>
+        <div class="voice-foot">
+          <span class="chip" id="voice-support">Checking voice support&hellip;</span>
+          <label class="toggle" title="Read robot responses aloud">
+            <input type="checkbox" id="chk-speak" checked>
+            <span>Spoken replies</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Text command -->
+      <section class="card">
+        <h3>Text Command <span class="muted small">(fallback / typing)</span></h3>
+        <form id="text-form" class="cmd-row" autocomplete="off">
+          <input id="text-input" type="text" maxlength="200"
+                 placeholder='e.g. "move forward 3 meters"' aria-label="Command text">
+          <button type="submit" id="btn-execute" class="btn btn-primary">Execute</button>
+        </form>
+        <div class="chips" id="quick-commands" aria-label="Example commands">
+          <button class="chip chip-btn" data-cmd="move forward">move forward</button>
+          <button class="chip chip-btn" data-cmd="turn 90 degrees right">turn 90&deg; right</button>
+          <button class="chip chip-btn" data-cmd="move forward for 5 seconds">forward 5 s</button>
+          <button class="chip chip-btn" data-cmd="move to position 8 0">go to (8,0)</button>
+          <button class="chip chip-btn" data-cmd="status">status</button>
+          <button class="chip chip-btn" data-cmd="help">help</button>
+        </div>
+      </section>
+
+      <!-- NLP result -->
+      <section class="card">
+        <h3>Recognized Speech</h3>
+        <p id="recognized-text" class="recognized" aria-live="polite">&mdash;</p>
+        <div class="nlp-row">
+          <div class="nlp-item"><span class="lbl">Intent</span><span id="intent-badge" class="badge badge-idle">&mdash;</span></div>
+          <div class="nlp-item"><span class="lbl">Confidence</span><span id="confidence" class="mono">&mdash;</span></div>
+          <div class="nlp-item"><span class="lbl">Engine</span><span id="source-badge" class="chip">&mdash;</span></div>
+        </div>
+        <div class="lbl">Extracted parameters</div>
+        <div id="param-chips" class="chips"><span class="chip muted">none</span></div>
+      </section>
+
+      <!-- Robot response -->
+      <section class="card response-card">
+        <h3>Robot Response</h3>
+        <div id="robot-response" class="bubble" aria-live="polite">Ready. Awaiting your command.</div>
+      </section>
+
+      <!-- Status -->
+      <section class="card">
+        <h3>Robot Status</h3>
+        <div class="status-grid">
+          <div class="stat"><span class="lbl">Position</span><span id="st-pos" class="mono">(2, 8)</span></div>
+          <div class="stat"><span class="lbl">Direction</span><span id="st-dir" class="mono">N &uarr;</span></div>
+          <div class="stat"><span class="lbl">State</span><span id="st-state">idle</span></div>
+          <div class="stat"><span class="lbl">Obstacles</span><span id="st-obs" class="mono">12</span></div>
+        </div>
+      </section>
+
+      <!-- History -->
+      <section class="card">
+        <h3 class="history-head">Command History
+          <button id="btn-clear-history" class="btn btn-small" type="button">Clear</button>
+        </h3>
+        <ul id="history" class="history" aria-live="polite"></ul>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="foot">
+    <span>Software-only MVP &middot; runs fully local &middot; voice needs Chrome/Edge + internet (text &amp; keyboard always work)</span>
+  </footer>
+
+  <!-- Help modal -->
+  <div id="help-modal" class="modal-overlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="modal-head">
+        <h2 id="help-title">Supported Commands</h2>
+        <button id="btn-close-help" class="btn btn-small" aria-label="Close help">Close</button>
+      </div>
+      <p class="muted">The NLP engine understands many natural phrasings - these are examples, not fixed keywords.</p>
+      <div id="help-table"></div>
+    </div>
+  </div>
+
+  <script src="js/world.js"></script>
+  <script src="js/robot.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/speech.js"></script>
+  <script src="js/executor.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
